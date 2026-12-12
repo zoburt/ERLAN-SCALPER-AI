@@ -3,6 +3,8 @@ name: Build ERLAN SCALPER AI APK
 
 on:
   workflow_dispatch:
+  push:
+    branches: [main]
 
 permissions:
   contents: read
@@ -10,7 +12,6 @@ permissions:
 jobs:
   build:
     runs-on: ubuntu-latest
-
     steps:
       - name: Checkout source
         uses: actions/checkout@v4
@@ -21,7 +22,8 @@ jobs:
           distribution: temurin
           java-version: '17'
 
-      - name: Setup Android SDK
+      # v4.0.2 no longer requests Google's removed 'tools' SDK package.
+      - name: Set up Android SDK
         uses: android-actions/setup-android@v4.0.2
         with:
           packages: 'platform-tools'
@@ -35,13 +37,22 @@ jobs:
         with:
           gradle-version: '8.9'
 
-      - name: Unpack source archive
+      - name: Unpack source archive if needed
         run: |
-          unzip -q ERLAN_SCALPER_AI_source.zip -d unpacked
-          cp -a unpacked/ERLAN_SCALPER_AI/. .
+          if [ -f ERLAN_SCALPER_AI_source.zip ] && [ ! -f settings.gradle.kts ]; then
+            unzip -q ERLAN_SCALPER_AI_source.zip -d unpacked
+            test -f unpacked/ERLAN_SCALPER_AI/settings.gradle.kts
+            cp -a unpacked/ERLAN_SCALPER_AI/. .
+          fi
+          test -f settings.gradle.kts
+          test -f app/build.gradle.kts
+          test -f app/src/main/AndroidManifest.xml
 
       - name: Build debug APK
-        run: gradle --no-daemon assembleDebug
+        run: gradle --no-daemon :app:assembleDebug
+
+      - name: Verify APK
+        run: test -s app/build/outputs/apk/debug/app-debug.apk
 
       - name: Upload APK
         uses: actions/upload-artifact@v4
